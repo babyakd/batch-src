@@ -20,6 +20,7 @@ final readonly class JobSecurity
         private string $viewAttribute,
         private string $tracesAttribute,
         private string $logsAttribute,
+        private string $stopAttribute,
     ) {
     }
 
@@ -61,6 +62,16 @@ final readonly class JobSecurity
     public function denyAccessUnlessGrantedLogs(JobExecution $execution): void
     {
         $this->denyAccessUnlessGranted($this->logsAttribute, $execution);
+    }
+
+    /**
+     * Deny access unless granted to stop a {@see JobExecution}.
+     *
+     * @throws AccessDeniedException
+     */
+    public function denyAccessUnlessGrantedStop(JobExecution $execution): void
+    {
+        $this->denyAccessUnlessGranted($this->stopAttribute, $execution);
     }
 
     /**

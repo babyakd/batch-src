@@ -60,6 +60,7 @@ TWIG
                     'ROLE_UNUSED',
                     'ROLE_UNUSED',
                     'ROLE_UNUSED',
+                    'ROLE_UNUSED',
                 ),
                 $granted,
             ];
