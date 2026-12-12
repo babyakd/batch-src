@@ -13,6 +13,7 @@ use Yokai\Batch\BatchStatus;
 use Yokai\Batch\Exception\CannotRemoveJobExecutionException;
 use Yokai\Batch\Exception\CannotStoreJobExecutionException;
 use Yokai\Batch\Exception\FilesystemException;
+use Yokai\Batch\Exception\JobExecutionAlreadyFinishedException;
 use Yokai\Batch\Exception\JobExecutionNotFoundException;
 use Yokai\Batch\Exception\RuntimeException;
 use Yokai\Batch\JobExecution;
@@ -34,7 +35,8 @@ use Yokai\Batch\Serializer\JobExecutionSerializerInterface;
  *     │   └── 61519f8e46fb3.json
  *
  * A stop request is kept in the file of the execution: {@see FilesystemJobExecutionStorage::store()} reads the file
- * before writing it, to keep a request written meanwhile by another process.
+ * before writing it, to keep a request written meanwhile by another process,
+ * and to never store back as pending or running an execution that has ended in the file.
  * Both read and write the file while they hold an exclusive lock (flock) on a ".lock" file, one per job directory,
  * so that one never writes over what the other has just written.
  * A filesystem that does not support locks (some network filesystems) leaves this race open:
@@ -58,9 +60,11 @@ final readonly class FilesystemJobExecutionStorage implements
     {
         try {
             $this->locked($execution->getJobName(), function () use ($execution): void {
-                $this->keepStopRequest($execution);
+                $this->mergeStored($execution);
                 $this->executionToFile($execution);
             });
+        } catch (JobExecutionAlreadyFinishedException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             throw new CannotStoreJobExecutionException($execution->getJobName(), $execution->getId(), $exception);
         }
@@ -238,6 +242,16 @@ final readonly class FilesystemJobExecutionStorage implements
                 continue;
             }
 
+            $heartbeat = $execution->getHeartbeatAt() ?? $startTime;
+            $heartbeatFrom = $query->heartbeat()?->getFrom();
+            if ($heartbeatFrom !== null && ($heartbeat === null || $heartbeat < $heartbeatFrom)) {
+                continue;
+            }
+            $heartbeatTo = $query->heartbeat()?->getTo();
+            if ($heartbeatTo !== null && ($heartbeat === null || $heartbeat > $heartbeatTo)) {
+                continue;
+            }
+
             $jobExecutions[] = $execution;
         }
 
@@ -279,13 +293,17 @@ final readonly class FilesystemJobExecutionStorage implements
     }
 
     /**
-     * The process that runs a job stores the execution it has in memory:
-     * a stop request written meanwhile in the file, by another process, is put in the execution, to be kept.
+     * The process that runs a job stores the execution it has in memory, read against the file, in one read:
+     * - an execution that has ended in the file, in another process, is not stored back as pending or running;
+     * - a stop request written meanwhile in the file, by another process, is put in the execution, to be kept.
+     *
+     * @throws JobExecutionAlreadyFinishedException If the execution is pending or running, and has ended in the file.
      */
-    private function keepStopRequest(JobExecution $execution): void
+    private function mergeStored(JobExecution $execution): void
     {
+        $unfinished = !$execution->getStatus()->isFinished();
         $path = $this->buildFilePath($execution->getJobName(), $execution->getId());
-        if ($execution->isStopRequested() || !\file_exists($path)) {
+        if ((!$unfinished && $execution->isStopRequested()) || !\file_exists($path)) {
             return;
         }
 
@@ -296,7 +314,17 @@ final readonly class FilesystemJobExecutionStorage implements
             return;
         }
 
-        $execution->setStopRequestedAt($stored->getStopRequestedAt());
+        if ($unfinished && $stored->getStatus()->isFinished()) {
+            throw new JobExecutionAlreadyFinishedException(
+                $execution->getJobName(),
+                $execution->getId(),
+                $stored->getStatus(),
+            );
+        }
+
+        if (!$execution->isStopRequested()) {
+            $execution->setStopRequestedAt($stored->getStopRequestedAt());
+        }
     }
 
     private function executionToFile(JobExecution $execution): void
