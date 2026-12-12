@@ -13,6 +13,7 @@ use Twig\Loader\ArrayLoader;
 use Yokai\Batch\Bridge\Symfony\Framework\UserInterface\JobSecurity;
 use Yokai\Batch\Bridge\Symfony\Framework\UserInterface\TwigExtension;
 use Yokai\Batch\JobExecution;
+use Yokai\Batch\Storage\JobExecutionOverview;
 
 final class TwigExtensionTest extends TestCase
 {
@@ -32,6 +33,20 @@ TWIG
             $granted ? 'list view traces logs' : '',
             $twig->render('default', ['execution' => JobExecution::createRoot('export', '64f05ed2c172a')]),
         );
+    }
+
+    #[DataProvider('security')]
+    public function testSecurityOnOverview(JobSecurity $security, bool $granted): void
+    {
+        $twig = new Environment(new ArrayLoader(['default' => <<<TWIG
+{% if yokai_batch_grant_view(execution) %}view {% endif %}
+{% if yokai_batch_grant_logs(execution) %}logs{% endif %}
+TWIG
+        ]));
+        $twig->addExtension(new TwigExtension($security));
+
+        $overview = JobExecutionOverview::fromJobExecution(JobExecution::createRoot('export', '64f05ed2c172a'));
+        self::assertSame($granted ? 'view logs' : '', $twig->render('default', ['execution' => $overview]));
     }
 
     public static function security(): \Generator
