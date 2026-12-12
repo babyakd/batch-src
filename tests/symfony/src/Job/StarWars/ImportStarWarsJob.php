@@ -6,9 +6,9 @@ namespace Yokai\Batch\Sources\Tests\Symfony\App\Job\StarWars;
 
 use Yokai\Batch\Bridge\Symfony\Framework\JobWithStaticNameInterface;
 use Yokai\Batch\Job\AbstractDecoratedJob;
+use Yokai\Batch\Job\JobExecutionTicker;
 use Yokai\Batch\Job\JobExecutor;
 use Yokai\Batch\Job\JobWithChildJobs;
-use Yokai\Batch\Storage\JobExecutionStorageInterface;
 
 /**
  * Star Wars entities meta-import job.
@@ -23,10 +23,10 @@ final class ImportStarWarsJob extends AbstractDecoratedJob implements JobWithSta
         return 'star-wars.import';
     }
 
-    public function __construct(JobExecutionStorageInterface $executionStorage, JobExecutor $jobExecutor)
+    public function __construct(JobExecutionTicker $ticker, JobExecutor $jobExecutor)
     {
         parent::__construct(
-            new JobWithChildJobs($executionStorage, $jobExecutor, [
+            new JobWithChildJobs($ticker, $jobExecutor, [
                 // in that case, job order matters
                 ImportStarWarsPlanetJob::getJobName(),
                 ImportStarWarsSpecieJob::getJobName(),

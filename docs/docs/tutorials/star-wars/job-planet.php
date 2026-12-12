@@ -5,7 +5,7 @@ namespace App\Job\Import;
 use App\Entity\Planet;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-use Yokai\Batch\Storage\JobExecutionStorageInterface;
+use Yokai\Batch\Job\JobExecutionTicker;
 
 final class ImportStarWarsPlanetJob extends AbstractImportStartWarsEntityJob
 {
@@ -17,7 +17,7 @@ final class ImportStarWarsPlanetJob extends AbstractImportStartWarsEntityJob
     public function __construct(
         ValidatorInterface $validator,
         ManagerRegistry $doctrine,
-        JobExecutionStorageInterface $executionStorage,
+        JobExecutionTicker $ticker,
     ) {
         parent::__construct(
             __DIR__ . '/path/to/star-wars/planets.csv',
@@ -35,7 +35,7 @@ final class ImportStarWarsPlanetJob extends AbstractImportStartWarsEntityJob
             },
             $validator,
             $doctrine,
-            $executionStorage,
+            $ticker,
         );
     }
 }
