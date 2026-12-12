@@ -39,6 +39,7 @@ use Yokai\Batch\Warning;
  *     start_time: string|null,
  *     end_time: string|null,
  *     launched_at: string|null,
+ *     stop_requested_at?: string|null,
  *     summary: array<string, mixed>|string,
  *     failures: array<string, mixed>|string,
  *     warnings: array<string, mixed>|string,
@@ -56,6 +57,7 @@ final readonly class JobExecutionRowNormalizer
 
     /**
      * Convert a {@see JobExecution} object to a row data array.
+     * The date of the stop request is not in it: only {@see DoctrineDBALJobExecutionStorage::requestStop()} writes it.
      *
      * @return array<string, mixed>
      */
@@ -118,6 +120,7 @@ final readonly class JobExecutionRowNormalizer
         $jobExecution->setEndTime($this->dateFromString($data['end_time']));
         if ($parent === null) {
             $jobExecution->setLaunchedAt($this->dateFromString($data['launched_at'] ?? null));
+            $jobExecution->setStopRequestedAt($this->dateFromString($data['stop_requested_at'] ?? null));
         }
 
         foreach ($failures as $failureData) {
