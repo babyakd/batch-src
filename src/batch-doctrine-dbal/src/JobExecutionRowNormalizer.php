@@ -124,7 +124,7 @@ final readonly class JobExecutionRowNormalizer
             $jobExecution->addFailure($this->failureFromArray($failureData), false);
         }
         foreach ($warnings as $warningData) {
-            $jobExecution->addWarning($this->warningFromArray($warningData), false);
+            $jobExecution->restoreWarning($this->warningFromArray($warningData));
         }
 
         foreach ($childExecutions as $childExecutionData) {
