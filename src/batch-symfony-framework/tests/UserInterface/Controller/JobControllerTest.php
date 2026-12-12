@@ -66,6 +66,7 @@ final class JobControllerTest extends TestCase
     {
         self::$storage = new FilesystemJobExecutionStorage(
             new JsonJobExecutionSerializer(new InMemoryJobExecutionLoggerFactory(new SystemClock())),
+            new InMemoryJobExecutionLoggerFactory(new SystemClock()),
             self::STORAGE_DIR,
         );
     }
